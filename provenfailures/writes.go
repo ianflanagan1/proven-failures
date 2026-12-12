@@ -23,9 +23,10 @@ type writes struct {
 	// assignments give it, when each gives it one value alone.
 	Defs map[*types.Var][]ast.Expr
 	// Undefined holds true for each variable that something gives a value
-	// Defs can't hold: a declaration with no value, an assignment of one of
-	// several results, an operator assignment, a range clause or an address
-	// taken.
+	// Defs can't hold: what a parameter, a named result or a type switch's
+	// variable starts with, a declaration with no value, an assignment of one
+	// of several results, an operator assignment, a range clause or an
+	// address taken.
 	Undefined map[*types.Var]bool
 }
 
@@ -39,6 +40,7 @@ func newWrites(pass *analysis.Pass, in *inspector.Inspector) writes {
 	}
 	kinds := []ast.Node{
 		(*ast.AssignStmt)(nil), (*ast.IncDecStmt)(nil), (*ast.RangeStmt)(nil), (*ast.UnaryExpr)(nil), (*ast.ValueSpec)(nil),
+		(*ast.FuncType)(nil), (*ast.CaseClause)(nil),
 	}
 	for cur := range in.Root().Preorder(kinds...) {
 		switch n := cur.Node().(type) {
@@ -52,9 +54,36 @@ func newWrites(pass *analysis.Pass, in *inspector.Inspector) writes {
 			w.recordRange(cur, n)
 		case *ast.UnaryExpr:
 			w.recordAddress(n)
+		case *ast.FuncType:
+			w.recordStart(n.Params)
+			w.recordStart(n.Results)
+		case *ast.CaseClause:
+			w.recordCase(n)
 		}
 	}
 	return w
+}
+
+// recordStart records that each variable that fields, a function's
+// parameters or results, names starts with a value that Defs can't hold: the
+// caller's argument, or the zero value.
+func (w writes) recordStart(fields *ast.FieldList) {
+	if fields == nil {
+		return
+	}
+	for _, field := range fields.List {
+		for _, name := range field.Names {
+			w.undefine(name)
+		}
+	}
+}
+
+// recordCase records that the variable a type switch declares for its case
+// clause cc, if any, starts with a value that Defs can't hold.
+func (w writes) recordCase(cc *ast.CaseClause) {
+	if v, ok := w.Pass.TypesInfo.Implicits[cc].(*types.Var); ok {
+		w.Undefined[v] = true
+	}
 }
 
 // recordAssignment records what the assignment or short variable

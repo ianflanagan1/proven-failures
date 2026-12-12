@@ -139,3 +139,42 @@ func Address() (int, error) {
 	reset(&err)
 	return 0, err // want "^beside unproved err$"
 }
+
+// ParamAssigned returns beside a parameter that one branch gives a non-nil error.
+func ParamAssigned(err error, n int) (int, error) {
+	if n > 0 {
+		err = errors.New("assigned")
+	}
+	return 0, err // want "^beside unproved err$"
+}
+
+// LiteralParamAssigned returns beside a function literal's parameter that one branch gives a non-nil error.
+func LiteralParamAssigned() {
+	_ = func(err error, n int) (int, error) {
+		if n > 0 {
+			err = errors.New("assigned")
+		}
+		return 0, err // want "^beside unproved err$"
+	}
+}
+
+// NamedResultAssigned returns beside a named result that one branch gives a non-nil error.
+func NamedResultAssigned(n int) (v int, err error) {
+	if n > 0 {
+		err = errors.New("assigned")
+	}
+	return 0, err // want "^beside unproved err$"
+}
+
+// TypeSwitchAssigned returns beside a type switch's variable that one branch gives a non-nil error.
+func TypeSwitchAssigned(err error, n int) (int, error) {
+	switch e := err.(type) {
+	case *notFound:
+		return 1, nil
+	default:
+		if n > 0 {
+			e = errors.New("assigned")
+		}
+		return 0, e // want "^beside unproved e$"
+	}
+}

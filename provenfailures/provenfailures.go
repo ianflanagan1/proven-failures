@@ -24,9 +24,9 @@
 //     time;
 //   - a local variable whose declaration and every assignment give it a
 //     value proved non-nil, whose address isn't taken and that no function
-//     literal within its scope assigns to. The value that a parameter, a
-//     named result or a type switch's variable starts with isn't counted: a
-//     known gap, which lets one pass that may be nil.
+//     literal within its scope assigns to. A parameter, a named result and
+//     a type switch's variable are never one, since each starts with a value
+//     that may be nil.
 //
 // An error is proved non-nil where a return is when it is:
 //   - a local variable that a check around the return, in the same

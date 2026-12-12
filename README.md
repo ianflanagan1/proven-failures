@@ -17,7 +17,7 @@ Parentheses around either operand change nothing. A last result of any other typ
 - A call to `errors.New` or `fmt.Errorf`.
 - A call to a **helper**: a function or method the package declares whose one result is an `error` that every one of its returns proves non-nil, such as `func wrongType(p string) error { return fmt.Errorf(…) }`. A function with a bare `return` isn't one. Helpers may call each other and themselves.
 - A **sentinel**: a package-level error variable of the package whose initial value is proved non-nil, and that no code of the package assigns to or takes the address of. A package-level variable of another package, such as `io.EOF`, is trusted, since the analyzer reads one package at a time. In its own package, `NilableErrorVars` holds it when it may be nil, for an analyzer to report.
-- A local variable whose declaration and every assignment give it a value proved non-nil, such as `err := errors.New("…")` followed only by `err = fmt.Errorf(…)`. A declaration with no value (`var err error`), an assignment of one of several results (`_, err := f()`), a range clause, its address being taken, or a function literal within its scope assigning to it leaves it unproved. This takes every assignment, not only those that reach the `return`, so it needs no flow analysis.
+- A local variable whose declaration and every assignment give it a value proved non-nil, such as `err := errors.New("…")` followed only by `err = fmt.Errorf(…)`. A parameter, a named result or a type switch's variable, which starts with a value that may be nil, a declaration with no value (`var err error`), an assignment of one of several results (`_, err := f()`), a range clause, its address being taken, or a function literal within its scope assigning to it leaves it unproved. This takes every assignment, not only those that reach the `return`, so it needs no flow analysis.
 
 ### Errors proved non-nil where the return is
 
@@ -63,7 +63,6 @@ The analyzer exports no facts, so it never needs a dependency's source. Take its
 
 ## Known gaps
 
-- The value a parameter, a named result or a type switch's variable starts with isn't counted among those it is given. One that every assignment gives a non-nil error is taken as proved, though on a path with no assignment it may be nil: `func f(err error, n int) (int, error) { if n > 0 { err = errors.New("n") }; return 0, err }`.
 - A function literal that is itself a result operand, `return func() {}, err`, is never found beside a failure or an unproved error: its own signature is read in place of the function's that returns it.
 
 ## Developing

@@ -27,7 +27,7 @@ func lastOperandBeside(pass *analysis.Pass, cur inspector.Cursor) (ast.Expr, typ
 	if i == last {
 		return nil, nil, false
 	}
-	sig := enclosingSignature(pass, place)
+	sig := enclosingSignature(pass, place.Parent())
 	if sig == nil || sig.Results().Len() != len(ret.Results) {
 		return nil, nil, false
 	}
@@ -47,7 +47,7 @@ func unparen(cur inspector.Cursor) inspector.Cursor {
 }
 
 // enclosingSignature returns the signature of the innermost function
-// declaration or literal around cur, or nil when there is none.
+// declaration or literal at or around cur, or nil when there is none.
 func enclosingSignature(pass *analysis.Pass, cur inspector.Cursor) *types.Signature {
 	for f := range cur.Enclosing((*ast.FuncDecl)(nil), (*ast.FuncLit)(nil)) {
 		switch n := f.Node().(type) {

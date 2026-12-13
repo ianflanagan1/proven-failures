@@ -67,6 +67,18 @@ func InLiteral() {
 	}
 }
 
+// LiteralAsOperand returns a function literal, which is an operand of the
+// function's own return, not a function whose results count.
+func LiteralAsOperand(err error) (func(), error) {
+	if err == nil {
+		return func() {}, err // want "^beside unproved err$"
+	}
+	if err != nil {
+		return func() {}, err // want "^beside a failure$"
+	}
+	return (func() {}), errMissing // want "^beside a failure$" "^beside a failure$"
+}
+
 // BesideNil returns a value beside a nil error, which is no failure and nothing to prove.
 func BesideNil() (int, error) {
 	return 0, nil

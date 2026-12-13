@@ -7,8 +7,7 @@
 // A result operand of a return, other than the last, stands beside a
 // failure when the function's last result is an error and the last operand
 // is proved non-nil there, or the last result is a bool and the last
-// operand is the literal false. An operand that is itself a function
-// literal is never found to.
+// operand is the literal false.
 //
 // An error is proved non-nil wherever it is when it is:
 //   - a value of a type that isn't an interface, even a nil pointer, since

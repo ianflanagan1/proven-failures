@@ -61,10 +61,6 @@ The `Result` answers for the package being analyzed, about an expression given b
 
 The analyzer exports no facts, so it never needs a dependency's source. Take its instance as an argument rather than calling `NewAnalyzer()` in each analyzer, so that a program running several of them works the proofs out once. A program that runs one analyzer passes it `provenfailures.NewAnalyzer()`.
 
-## Known gaps
-
-- A function literal that is itself a result operand, `return func() {}, err`, is never found beside a failure or an unproved error: its own signature is read in place of the function's that returns it.
-
 ## Developing
 
 Run `devbox run -- task setup` once after cloning: it turns on the git

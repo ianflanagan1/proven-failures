@@ -54,7 +54,7 @@ unproved error, so a fixture line with no `// want` states that too.
 
 Parallel agent sessions each work in a slot of the agent worktree pool
 (`task agent:start`; see `~/projects/agent-worktrees/README.md`), configured by
-`.agent-worktrees.toml`. A slot is at `~/agent-worktrees/proven-failures/slot-NN`,
+`.agent-worktrees.toml`. A slot is at `~/agent-worktrees/go/facts/proven-failures/slot-NN`,
 so a path to anything outside the repository must not be relative:
 `devbox.json` includes the preset through `$HOME`, and each slot gets its own
 `go.work`, written from the main checkout's with the slot's path in place of

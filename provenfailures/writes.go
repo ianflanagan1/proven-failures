@@ -15,28 +15,28 @@ type writes struct {
 	// Positions holds, for each variable, the positions where the package
 	// assigns to it, outside its declaration, or takes its address.
 	Positions map[*types.Var][]token.Pos
-	// Unstable holds true for each variable whose address is taken, or
+	// Unstable holds each variable whose address is taken, or
 	// that a function literal assigns to without declaring it: code that
 	// a check of it can't see may change it.
-	Unstable map[*types.Var]bool
+	Unstable map[*types.Var]struct{}
 	// Defs holds, for each variable, the values its declaration and
 	// assignments give it, when each gives it one value alone.
 	Defs map[*types.Var][]ast.Expr
-	// Undefined holds true for each variable that something gives a value
+	// Undefined holds each variable that something gives a value
 	// Defs can't hold: what a parameter, a named result or a type switch's
 	// variable starts with, a declaration with no value, an assignment of one
 	// of several results, an operator assignment, a range clause or an
 	// address taken.
-	Undefined map[*types.Var]bool
+	Undefined map[*types.Var]struct{}
 }
 
 func newWrites(pass *analysis.Pass, in *inspector.Inspector) writes {
 	w := writes{
 		Pass:      pass,
 		Positions: map[*types.Var][]token.Pos{},
-		Unstable:  map[*types.Var]bool{},
+		Unstable:  map[*types.Var]struct{}{},
 		Defs:      map[*types.Var][]ast.Expr{},
-		Undefined: map[*types.Var]bool{},
+		Undefined: map[*types.Var]struct{}{},
 	}
 	kinds := []ast.Node{
 		(*ast.AssignStmt)(nil), (*ast.IncDecStmt)(nil), (*ast.RangeStmt)(nil), (*ast.UnaryExpr)(nil), (*ast.ValueSpec)(nil),
@@ -82,7 +82,7 @@ func (w writes) recordStart(fields *ast.FieldList) {
 // clause cc, if any, starts with a value that Defs can't hold.
 func (w writes) recordCase(cc *ast.CaseClause) {
 	if v, ok := w.Pass.TypesInfo.Implicits[cc].(*types.Var); ok {
-		w.Undefined[v] = true
+		w.Undefined[v] = struct{}{}
 	}
 }
 
@@ -131,8 +131,8 @@ func (w writes) recordRange(cur inspector.Cursor, loop *ast.RangeStmt) {
 // out of sight may change it from there on.
 func (w writes) recordAddress(e *ast.UnaryExpr) {
 	if v := variable(w.Pass, e.X); v != nil && e.Op == token.AND {
-		w.Unstable[v] = true
-		w.Undefined[v] = true
+		w.Unstable[v] = struct{}{}
+		w.Undefined[v] = struct{}{}
 		w.Positions[v] = append(w.Positions[v], e.Pos())
 	}
 }
@@ -149,7 +149,7 @@ func (w writes) define(lhs ast.Expr, value ast.Expr) {
 // that Defs can't hold.
 func (w writes) undefine(lhs ast.Expr) {
 	if v := assigned(w.Pass, lhs); v != nil {
-		w.Undefined[v] = true
+		w.Undefined[v] = struct{}{}
 	}
 }
 
@@ -162,7 +162,7 @@ func (w writes) write(cur inspector.Cursor, e ast.Expr) {
 	}
 	w.Positions[v] = append(w.Positions[v], e.Pos())
 	if lit := innermostFuncLit(cur); lit != nil && (v.Pos() < lit.Pos() || v.Pos() >= lit.End()) {
-		w.Unstable[v] = true
+		w.Unstable[v] = struct{}{}
 	}
 }
 

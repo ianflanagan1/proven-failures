@@ -17,16 +17,16 @@ import (
 type proofs struct {
 	Pass   *analysis.Pass
 	Writes writes
-	// Sentinels holds true for each package-level error variable of the
+	// Sentinels holds each package-level error variable of the
 	// package whose initial value is non-nil and that no code assigns to.
-	Sentinels map[*types.Var]bool
-	// Helpers holds true for each function of the package whose one result
+	Sentinels map[*types.Var]struct{}
+	// Helpers holds each function of the package whose one result
 	// is an error that each of its returns proves non-nil.
-	Helpers map[*types.Func]bool
-	// Defined holds true for each local error variable whose every value,
+	Helpers map[*types.Func]struct{}
+	// Defined holds each local error variable whose every value,
 	// in its declaration and each assignment, is proved non-nil wherever
 	// it is, and that nothing out of sight changes.
-	Defined map[*types.Var]bool
+	Defined map[*types.Var]struct{}
 }
 
 // newProofs starts with every candidate for Sentinels, Helpers and Defined
@@ -54,20 +54,26 @@ func newProofs(pass *analysis.Pass, in *inspector.Inspector) proofs {
 	return p
 }
 
-// keySet maps each key of m to true.
-func keySet[K comparable, V any](m map[K]V) map[K]bool {
-	set := make(map[K]bool, len(m))
+// keySet returns the set of m's keys.
+func keySet[K comparable, V any](m map[K]V) map[K]struct{} {
+	set := make(map[K]struct{}, len(m))
 	for k := range m {
-		set[k] = true
+		set[k] = struct{}{}
 	}
 	return set
 }
 
+// contains reports whether set holds k.
+func contains[K comparable](set map[K]struct{}, k K) bool {
+	_, ok := set[k]
+	return ok
+}
+
 // dropUnproved deletes from candidates each that proved doesn't hold of,
 // and reports whether it deleted any.
-func dropUnproved[K comparable](candidates map[K]bool, proved func(K) bool) bool {
+func dropUnproved[K comparable](candidates map[K]struct{}, proved func(K) bool) bool {
 	before := len(candidates)
-	maps.DeleteFunc(candidates, func(k K, _ bool) bool { return !proved(k) })
+	maps.DeleteFunc(candidates, func(k K, _ struct{}) bool { return !proved(k) })
 	return len(candidates) < before
 }
 
@@ -110,7 +116,7 @@ func helperReturns(pass *analysis.Pass, in *inspector.Inspector) map[*types.Func
 func localDefs(pass *analysis.Pass, w writes) map[*types.Var][]ast.Expr {
 	local := map[*types.Var][]ast.Expr{}
 	for v, defs := range w.Defs {
-		if !w.Undefined[v] && !w.Unstable[v] && isErrorInterface(v.Type()) && v.Parent() != pass.Pkg.Scope() {
+		if !contains(w.Undefined, v) && !contains(w.Unstable, v) && isErrorInterface(v.Type()) && v.Parent() != pass.Pkg.Scope() {
 			local[v] = defs
 		}
 	}
@@ -128,7 +134,7 @@ func (p proofs) nilableErrorVars(in *inspector.Inspector) []*types.Var {
 		}
 		for _, name := range spec.Names {
 			v, ok := p.Pass.TypesInfo.Defs[name].(*types.Var)
-			if ok && v.Parent() == p.Pass.Pkg.Scope() && isErrorInterface(v.Type()) && !p.Sentinels[v] {
+			if ok && v.Parent() == p.Pass.Pkg.Scope() && isErrorInterface(v.Type()) && !contains(p.Sentinels, v) {
 				nilable = append(nilable, v)
 			}
 		}
@@ -205,11 +211,11 @@ func (p proofs) nonNil(e ast.Expr) bool {
 	switch x := operand.(type) {
 	case *ast.CallExpr:
 		fn, ok := typeutil.Callee(p.Pass.TypesInfo, x).(*types.Func)
-		return ok && (fn.FullName() == "errors.New" || fn.FullName() == "fmt.Errorf" || p.Helpers[fn])
+		return ok && (fn.FullName() == "errors.New" || fn.FullName() == "fmt.Errorf" || contains(p.Helpers, fn))
 	case *ast.Ident:
 		obj := p.Pass.TypesInfo.Uses[x]
 		v, isVar := obj.(*types.Var)
-		return p.isSentinel(obj) || (isVar && p.Defined[v])
+		return p.isSentinel(obj) || (isVar && contains(p.Defined, v))
 	case *ast.SelectorExpr:
 		return p.isSentinel(p.Pass.TypesInfo.Uses[x.Sel])
 	}
@@ -226,7 +232,7 @@ func (p proofs) isSentinel(obj types.Object) bool {
 		return false
 	}
 	if v.Pkg() == p.Pass.Pkg {
-		return p.Sentinels[v]
+		return contains(p.Sentinels, v)
 	}
 	return true
 }

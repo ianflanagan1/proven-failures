@@ -15,7 +15,7 @@ import (
 // any of vs: no function literal assigns to one and no address of one is
 // taken.
 func (p proofs) guarded(cur inspector.Cursor, vs []*types.Var) bool {
-	if slices.ContainsFunc(vs, func(v *types.Var) bool { return p.Writes.Unstable[v] }) {
+	if slices.ContainsFunc(vs, func(v *types.Var) bool { return contains(p.Writes.Unstable, v) }) {
 		return false
 	}
 	for child := cur; ; child = child.Parent() {
